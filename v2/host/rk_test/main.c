@@ -42,6 +42,8 @@ static const struct {
 	{"socket",			SOCKET},
 	{"crypto_hw",			CRYPTO_HW},
 	{"derive_key",			DERIVE_KEY},
+	{"keylad_test",			KEYLAD_TEST},
+	{"keylad_write",		KEYLAD_WRITE},
 	{NULL,				TEST_NULL},
 };
 

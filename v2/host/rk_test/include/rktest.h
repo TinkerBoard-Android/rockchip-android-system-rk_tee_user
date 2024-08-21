@@ -30,6 +30,8 @@ typedef enum {
 	TEST_NULL,
 	CRYPTO_HW,
 	DERIVE_KEY,
+	KEYLAD_TEST,
+	KEYLAD_WRITE,
 } enum_func;
 
 TEEC_Result rk_test(uint32_t invoke_command);
