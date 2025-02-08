@@ -18,7 +18,7 @@ ifeq "$(COMPILE_NS_USER)" "64"
 OPTEE_CLIENT_LIB ?= ../../../../bin/optee_v2/lib/arm64/
 else
 ifeq "$(TOOLCHAIN_UCLIBC)" "y"
-OPTEE_CLIENT_LIB ?= ../../../../bin/optee_v2/uclibc_lib/arm/
+OPTEE_CLIENT_LIB ?= ../../../../bin/optee_v2/uclibc_lib/arm/$(ARM32_UCLIBC_PATH)/
 else
 OPTEE_CLIENT_LIB ?= ../../../../bin/optee_v2/lib/arm/
 endif
