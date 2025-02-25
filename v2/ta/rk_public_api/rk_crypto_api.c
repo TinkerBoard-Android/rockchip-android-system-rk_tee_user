@@ -1181,6 +1181,12 @@ TEE_Result rk_mac_crypto(uint8_t *in, uint8_t *out, uint32_t in_len,
 		max_key_size = key_len * 8;
 		out_size = AES_BLOCK_SIZE;
 		break;
+	case TEE_ALG_HMAC_SHA512:
+		obj_type = TEE_TYPE_HMAC_SHA512;
+		iv_len = AES_BLOCK_SIZE;
+		max_key_size = key_len * 8;
+		out_size = SHA512_HASH_SIZE;
+		break;
 	case TEE_ALG_HMAC_SHA256:
 		obj_type = TEE_TYPE_HMAC_SHA256;
 		iv_len = AES_BLOCK_SIZE;
