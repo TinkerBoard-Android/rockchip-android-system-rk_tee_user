@@ -607,12 +607,21 @@ TEE_Result handle_keylad_write(void)
 	int ret;
 
 	ret = rk_write_esck(g_test_esck_key_id, (uint8_t *)esck_data, sizeof(esck_data));
-	if (ret)
-		goto exit;
+	if (ret) {
+		if (ret == TEE_ERROR_NOT_SUPPORTED)
+			IMSG("This platform do not support esck. Skip.");
+		else
+			goto exit;
+	} else {
+		IMSG("Write esck successfully.");
+	}
 
 	ret = rk_write_oem_otp_key(g_test_oem_key_id, (uint8_t *)otp_key1, sizeof(otp_key1));
 	if (ret)
 		goto exit;
+	else
+		IMSG("Write oem otp key 1 successfully.");
+
 
 exit:
 	return ret;
