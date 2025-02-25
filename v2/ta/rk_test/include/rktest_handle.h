@@ -28,5 +28,6 @@ TEE_Result handle_crypto_hw(uint32_t param_types, TEE_Param params[4]);
 TEE_Result handle_derive_key(void);
 TEE_Result handle_keylad_test(void);
 TEE_Result handle_keylad_write(void);
+TEE_Result handle_keylad_hmac(void);
 
 #endif /*RKTEST_HANDLE_H*/

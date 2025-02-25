@@ -44,6 +44,7 @@ static const struct {
 	{"derive_key",			DERIVE_KEY},
 	{"keylad_test",			KEYLAD_TEST},
 	{"keylad_write",		KEYLAD_WRITE},
+	{"keylad_hmac",			KEYLAD_HMAC},
 	{NULL,				TEST_NULL},
 };
 

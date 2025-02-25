@@ -83,6 +83,7 @@ enum RK_ESCK_KEYID {
 		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
 #define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL		0x00000004
 #define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE		0x00000005
+#define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC	0x00000006
 
 static const uint32_t g_test_oem_key_id = RK_OEM_OTP_KEY1;
 static const uint32_t g_test_esck_key_id = RK_ESCK_KEY0;
@@ -449,7 +450,8 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 
 	IMSG("---------------------------- %s start --------------------------\n", __func__);
 	if (!rk_is_oem_otp_key_written(g_test_oem_key_id)) {
-		IMSG("Please write OEM KEY%u first!!!!!!!!!!!\n", g_test_oem_key_id);
+		IMSG("Please write OEM KEY%u first [ rktest keylad_write ] !!!!!!!!!!!\n",
+		     g_test_oem_key_id);
 		res = TEE_ERROR_BAD_STATE;
 		goto exit;
 	}
@@ -614,4 +616,117 @@ TEE_Result handle_keylad_write(void)
 
 exit:
 	return ret;
+}
+
+static TEE_Result rk_keylad_hmac_test(uint32_t algo, const char *name)
+{
+	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+	uint32_t otp_keyid = g_test_oem_key_id;
+	uint32_t key_len = sizeof(otp_key1);
+	uint8_t *key = (uint8_t *)otp_key1;
+	uint8_t msg[] = {
+		0xef, 0x5e, 0xa3, 0xaf, 0x1d, 0x3b, 0x8d, 0x18,
+		0xa2, 0x30, 0x68, 0x66, 0x78, 0x68, 0x59, 0x2a,
+	};
+	uint32_t msg_len = sizeof(msg);
+	uint8_t mac_hard[64], mac_soft[64];
+	uint32_t mac_hard_len = sizeof(mac_hard);
+	uint32_t mac_soft_len = sizeof(mac_soft);
+
+	res = rk_mac_crypto((uint8_t *)msg, mac_soft, msg_len, &mac_soft_len,
+			    key, key_len, NULL, algo);
+	if (res) {
+		EMSG("rk_hmac_soft failed.\n");
+		return res;
+	}
+
+	//IMSG("--------------TEE_OpenTASession------------\n");
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed.\n");
+		return res;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_OUTPUT);
+
+	taParams[0].value.a = algo;
+
+	taParams[1].value.a = otp_keyid;
+	taParams[1].value.b = key_len;
+
+	taParams[2].memref.buffer = msg;
+	taParams[2].memref.size   = msg_len;
+
+	taParams[3].memref.buffer = mac_hard;
+	taParams[3].memref.size   = mac_hard_len;
+
+	res = TEE_InvokeTACommand(sta_session, 0,
+				 CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC,
+				 nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS && res != TEE_ERROR_NOT_SUPPORTED) {
+		EMSG("TEE_InvokeTACommand returned 0x%x.\n", res);
+	}
+
+	mac_hard_len = taParams[3].memref.size;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+	if (res)
+		goto exit;
+
+	if (mac_hard_len != mac_soft_len ||
+		memcmp(mac_hard, mac_soft, mac_hard_len)) {
+		EMSG("hmac value mismatch!\n");
+		res = TEE_ERROR_MAC_INVALID;
+	}
+
+exit:
+	if(res == 0)
+		IMSG("%-16s using RK_OEM_OTP_KEY%u test success.\n", name, otp_keyid);
+	else if (res == TEE_ERROR_NOT_SUPPORTED)
+		IMSG("%-16s using RK_OEM_OTP_KEY%u test not support.\n", name, otp_keyid);
+	else
+		IMSG("%-16s using RK_OEM_OTP_KEY%u test failed.\n", name, otp_keyid);
+
+	return res;
+}
+
+TEE_Result handle_keylad_hmac(void)
+{
+	TEE_Result res = TEE_SUCCESS;
+
+	IMSG("---------------------------- %s start --------------------------\n", __func__);
+
+	if (!rk_is_oem_otp_key_written(g_test_oem_key_id)) {
+		IMSG("Please write OEM KEY%u first [ rktest keylad_write ] !!!!!!!!!!!\n",
+		     g_test_oem_key_id);
+		res = TEE_ERROR_BAD_STATE;
+		goto exit;
+	}
+
+	rk_keylad_hmac_test(TEE_ALG_HMAC_MD5,    "HMAC_MD5");
+	rk_keylad_hmac_test(TEE_ALG_HMAC_SHA1,   "HMAC_SHA1");
+	rk_keylad_hmac_test(TEE_ALG_HMAC_SHA256, "HMAC_SHA256");
+	rk_keylad_hmac_test(TEE_ALG_HMAC_SHA512, "HMAC_SHA512");
+	rk_keylad_hmac_test(TEE_ALG_HMAC_SM3,    "HMAC_SM3");
+
+exit:
+	IMSG("---------------------------- %s finish --------------------------\n", __func__);
+
+	return res;
 }
