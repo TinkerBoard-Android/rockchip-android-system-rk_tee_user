@@ -111,6 +111,14 @@ typedef struct {
 	uint32_t	is_initiator;
 } rk_sm2_kep_parms;
 
+enum RK_OEM_OTP_KEYID {
+	RK_OEM_OTP_KEY0 = 0,
+	RK_OEM_OTP_KEY1 = 1,
+	RK_OEM_OTP_KEY2 = 2,
+	RK_OEM_OTP_KEY3 = 3,
+	RK_OEM_OTP_KEY_FW = 10, //keyid of fw_encryption_key
+	RK_OEM_OTP_KEYMAX
+};
 
 crypto_ctx_t *rk_crypto_malloc_ctx(void);
 void rk_crypto_free_ctx(crypto_ctx_t **ctx);
@@ -190,4 +198,6 @@ TEE_Result rk_pkcs5_pbkdf2_hmac(uint8_t *password, uint32_t password_len,
 				uint8_t *salt, uint32_t salt_len, uint32_t iterations,
 				uint32_t algo, uint32_t key_len, uint8_t *out_key);
 
+TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
+			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
 #endif /* RK_CRYPTO_API_H */

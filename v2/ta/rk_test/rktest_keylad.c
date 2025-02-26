@@ -59,14 +59,6 @@ enum RK_KEYLAD_MODE {
 #define RK_MODE_ENCRYPT			1
 #define RK_MODE_DECRYPT			0
 
-enum RK_OEM_OTP_KEYID {
-	RK_OEM_OTP_KEY0 = 0,
-	RK_OEM_OTP_KEY1 = 1,
-	RK_OEM_OTP_KEY2 = 2,
-	RK_OEM_OTP_KEY3 = 3,
-	RK_OEM_OTP_KEYMAX
-};
-
 enum RK_ESCK_KEYID {
 	RK_ESCK_KEY0 = 0,
 	RK_ESCK_KEYMAX
@@ -393,7 +385,7 @@ static void rk_init_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *d
 	memcpy(flow_data->nonce.buff, nonce_data, sizeof(nonce_data));
 
 	memset(da, 0x00, sizeof(*da));
-	da->algo = is_derive ? KL_ALGO_TDES : KL_ALGO_AES;;
+	da->algo = is_derive ? KL_ALGO_TDES : KL_ALGO_AES;
 	da->mode = KL_MODE_ECB;
 	da->enc  = RK_MODE_DECRYPT;
 	da->len  = sizeof(da_data_normal);
@@ -604,7 +596,7 @@ TEE_Result handle_keylad_test(void)
 
 TEE_Result handle_keylad_write(void)
 {
-	int ret;
+	TEE_Result ret;
 
 	ret = rk_write_esck(g_test_esck_key_id, (uint8_t *)esck_data, sizeof(esck_data));
 	if (ret) {
@@ -629,12 +621,7 @@ exit:
 
 static TEE_Result rk_keylad_hmac_test(uint32_t algo, const char *name)
 {
-	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
 	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
 	uint32_t otp_keyid = g_test_oem_key_id;
 	uint32_t key_len = sizeof(otp_key1);
 	uint8_t *key = (uint8_t *)otp_key1;
@@ -651,52 +638,14 @@ static TEE_Result rk_keylad_hmac_test(uint32_t algo, const char *name)
 			    key, key_len, NULL, algo);
 	if (res) {
 		EMSG("rk_hmac_soft failed.\n");
-		return res;
-	}
-
-	//IMSG("--------------TEE_OpenTASession------------\n");
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed.\n");
-		return res;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_OUTPUT);
-
-	taParams[0].value.a = algo;
-
-	taParams[1].value.a = otp_keyid;
-	taParams[1].value.b = key_len;
-
-	taParams[2].memref.buffer = msg;
-	taParams[2].memref.size   = msg_len;
-
-	taParams[3].memref.buffer = mac_hard;
-	taParams[3].memref.size   = mac_hard_len;
-
-	res = TEE_InvokeTACommand(sta_session, 0,
-				 CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC,
-				 nParamTypes, taParams, &origin);
-	if (res != TEE_SUCCESS && res != TEE_ERROR_NOT_SUPPORTED) {
-		EMSG("TEE_InvokeTACommand returned 0x%x.\n", res);
-	}
-
-	mac_hard_len = taParams[3].memref.size;
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
-
-	if (res)
 		goto exit;
+	}
+
+	res = rk_keylad_hmac(algo, otp_keyid, key_len, msg, msg_len, mac_hard, &mac_hard_len);
+	if (res) {
+		EMSG("rk_keylad_hmac failed.\n");
+		goto exit;
+	}
 
 	if (mac_hard_len != mac_soft_len ||
 		memcmp(mac_hard, mac_soft, mac_hard_len)) {

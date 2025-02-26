@@ -13,6 +13,10 @@
 
 #define CRYPTO_DEBUG		0
 
+#define RK_CRYPTO_SERVICE_UUID	{ 0x0cacdb5d, 0x4fea, 0x466c, \
+		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
+
+#define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC	0x00000006
 
 static uint32_t long2byte(uint64_t value, uint8_t ch[8])
 {
@@ -2801,3 +2805,60 @@ exit:
 	return res;
 }
 
+TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
+			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len)
+{
+	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (!msg || msg_len == 0 || !mac || !mac_len || *mac_len == 0)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	//IMSG("--------------TEE_OpenTASession------------\n");
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed.\n");
+		return res;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_OUTPUT);
+
+	taParams[0].value.a = algo;
+
+	taParams[1].value.a = otp_keyid;
+	taParams[1].value.b = key_len;
+
+	taParams[2].memref.buffer = msg;
+	taParams[2].memref.size   = msg_len;
+
+	taParams[3].memref.buffer = mac;
+	taParams[3].memref.size   = *mac_len;
+
+	res = TEE_InvokeTACommand(sta_session, 0,
+				 CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC,
+				 nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS && res != TEE_ERROR_NOT_SUPPORTED) {
+		EMSG("TEE_InvokeTACommand returned 0x%x.\n", res);
+	}
+
+	if (res == TEE_SUCCESS)
+		*mac_len = taParams[3].memref.size;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+	return res;
+}
