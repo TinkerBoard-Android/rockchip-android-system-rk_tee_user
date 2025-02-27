@@ -59,18 +59,6 @@ enum RK_KEYLAD_MODE {
 #define RK_MODE_ENCRYPT			1
 #define RK_MODE_DECRYPT			0
 
-enum RK_ESCK_KEYID {
-	RK_ESCK_KEY0 = 0,
-	RK_ESCK_KEYMAX
-};
-
-#define STORAGE_UUID { 0x2d26d8a8, 0x5134, 0x4dd8, \
-		{ 0xb3, 0x2f, 0xb3, 0x4b, 0xce, 0xeb, 0xc4, 0x71 } }
-#define STORAGE_CMD_WRITE_OEM_OTP_KEY			14
-#define STORAGE_CMD_OEM_OTP_KEY_IS_WRITTEN		16
-#define STORAGE_CMD_WRITE_ESCK_KEY			27
-#define STORAGE_CMD_ESCK_KEY_IS_WRITTEN			28
-
 #define RK_CRYPTO_SERVICE_UUID	{ 0x0cacdb5d, 0x4fea, 0x466c, \
 		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
 #define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL		0x00000004
@@ -153,206 +141,6 @@ static const char *kl_mode2name[] = {
 
 #define GET_ENC_NAME(x) ((x) == RK_MODE_DECRYPT ? "DECRYPT" : "ENCRYPT")
 
-static bool rk_is_oem_otp_key_written(enum RK_OEM_OTP_KEYID key_id)
-{
-	TEE_UUID sta_uuid = STORAGE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
-	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
-
-	if (key_id > RK_OEM_OTP_KEYMAX)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		goto exit;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INOUT,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	taParams[0].value.a = key_id;
-
-	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_OEM_OTP_KEY_IS_WRITTEN,
-				  nParamTypes, taParams, &origin);
-	if (res != TEE_SUCCESS)
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
-
-exit:
-	return res ? false : taParams[0].value.b;
-}
-
-static bool rk_is_esck_written(enum RK_ESCK_KEYID key_id)
-{
-	TEE_UUID sta_uuid = STORAGE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
-	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
-
-	if (key_id > RK_ESCK_KEYMAX)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		goto exit;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INOUT,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	taParams[0].value.a = key_id;
-
-	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_ESCK_KEY_IS_WRITTEN,
-				  nParamTypes, taParams, &origin);
-	if (res != TEE_SUCCESS)
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
-
-exit:
-	return res ? false : taParams[0].value.b;
-}
-
-static TEE_Result rk_write_oem_otp_key(enum RK_OEM_OTP_KEYID key_id, uint8_t *key, uint32_t key_len)
-{
-	TEE_UUID sta_uuid = STORAGE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
-	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
-
-	if (key_id > RK_OEM_OTP_KEYMAX)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	if (!key || key_len > 32)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	IMSG("Start write OEM KEY%d data to otp...\n", key_id - RK_OEM_OTP_KEY0);
-	ta_dump_hex("key value", key, key_len);
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		goto exit;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INPUT,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	taParams[0].value.a       = key_id;
-	taParams[1].memref.size   = key_len;
-	taParams[1].memref.buffer = key;
-
-	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_WRITE_OEM_OTP_KEY,
-				  nParamTypes, taParams, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
-	}
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
-
-exit:
-	if (res)
-		IMSG("Write OEM KEY%d data to otp failed.\n",key_id - RK_OEM_OTP_KEY0);
-	else
-		EMSG("Write OEM KEY%d data to otp success.\n", key_id - RK_OEM_OTP_KEY0);
-
-	return res;
-}
-
-static TEE_Result rk_write_esck(enum RK_ESCK_KEYID key_id, uint8_t *key, uint32_t key_len)
-{
-	TEE_UUID sta_uuid = STORAGE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
-	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
-
-	if (key_id > RK_ESCK_KEYMAX)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	if (!key || key_len != 16)
-		return TEE_ERROR_BAD_PARAMETERS;
-
-	IMSG("Start write ESCK%d data to otp...\n", key_id - RK_ESCK_KEY0);
-	ta_dump_hex("key value", key, key_len);
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		goto exit;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INPUT,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	taParams[0].value.a       = key_id;
-	taParams[1].memref.size   = key_len;
-	taParams[1].memref.buffer = key;
-
-	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_WRITE_ESCK_KEY,
-				  nParamTypes, taParams, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
-	}
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
-
-exit:
-	if (res)
-		IMSG("Write ESCK%d data to otp failed.\n", key_id - RK_ESCK_KEY0);
-	else
-		EMSG("Write ESCK%d data to otp success.\n", key_id - RK_ESCK_KEY0);
-
-	return res;
-}
-
 static void rk_init_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *da, bool is_derive)
 {
 	const char *flow_name = is_derive ? "DERIVE" : "NORMAL";
@@ -432,6 +220,7 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
 	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
 	uint32_t origin;
+	bool is_key_written = false;
 	TEE_Result res;
 	TEE_Param taParams[4];
 	uint32_t nParamTypes;
@@ -441,7 +230,18 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 	keylad_flow_data flow_data;
 
 	IMSG("---------------------------- %s start --------------------------\n", __func__);
-	if (!rk_is_oem_otp_key_written(g_test_oem_key_id)) {
+	res = rk_is_oem_otp_key_written(g_test_oem_key_id, &is_key_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support esck. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("ESCK%d is locked.\n", g_test_esck_key_id);
+	} else if (res) {
+		EMSG("Check ESCK%d is written failed.\n", g_test_esck_key_id);
+		goto exit;
+	}
+
+	if (!is_key_written && res != TEE_ERROR_ACCESS_DENIED) {
 		IMSG("Please write OEM KEY%u first [ rktest keylad_write ] !!!!!!!!!!!\n",
 		     g_test_oem_key_id);
 		res = TEE_ERROR_BAD_STATE;
@@ -514,14 +314,25 @@ static TEE_Result rk_keylad_flow_derive_test(void)
 	TEE_Result res;
 	TEE_Param taParams[4];
 	uint32_t nParamTypes;
+	bool is_key_written = false;
 	uint32_t vendor_id = 0;
 	keylad_tsp_cfg tsp_cfg;
 	keylad_data_t da;
 	keylad_flow_data flow_data;
 
 	IMSG("---------------------------- %s start --------------------------\n", __func__);
+	res = rk_is_esck_written(g_test_esck_key_id, &is_key_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support esck. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("ESCK%d is locked.\n", g_test_esck_key_id);
+	} else if (res) {
+		EMSG("Check ESCK%d is written failed.\n", g_test_esck_key_id);
+		goto exit;
+	}
 
-	if (!rk_is_esck_written(g_test_esck_key_id)) {
+	if (!is_key_written && res != TEE_ERROR_ACCESS_DENIED) {
 		IMSG("Please write ESCK KEY%u first!!!!!!!!!!!\n", g_test_esck_key_id);
 		res = TEE_ERROR_BAD_STATE;
 		goto exit;
@@ -589,34 +400,111 @@ exit:
 TEE_Result handle_keylad_test(void)
 {
 	rk_keylad_flow_normal_test();
+
+	IMSG("\n");
+
 	rk_keylad_flow_derive_test();
 
 	return TEE_SUCCESS;
 }
 
-TEE_Result handle_keylad_write(void)
+static TEE_Result rk_keylad_test_write_esck(uint32_t key_id, uint8_t *key, uint32_t key_len)
 {
-	TEE_Result ret;
+	TEE_Result res = TEE_SUCCESS;
+	bool is_written = false;
+	int index = key_id - RK_ESCK_KEY0;
 
-	ret = rk_write_esck(g_test_esck_key_id, (uint8_t *)esck_data, sizeof(esck_data));
-	if (ret) {
-		if (ret == TEE_ERROR_NOT_SUPPORTED)
-			IMSG("This platform do not support esck. Skip.");
-		else
-			goto exit;
-	} else {
-		IMSG("Write esck successfully.");
+	IMSG("Start write ESCK%d data to otp...\n", index);
+
+	res = rk_is_esck_written(key_id, &is_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support esck. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("ESCK%d is locked skip write.\n", index);
+		goto exit;
+	} else if (res) {
+		EMSG("Check ESCK%d is written failed.\n", index);
+		goto exit;
 	}
 
-	ret = rk_write_oem_otp_key(g_test_oem_key_id, (uint8_t *)otp_key1, sizeof(otp_key1));
-	if (ret)
+	if (!is_written) {
+		ta_dump_hex("ESCK", key, key_len);
+		res = rk_write_esck(key_id, key, key_len);
+		if (res) {
+			EMSG("Write ESCK%d data to otp failed.\n", index);
+			goto exit;
+		}
+
+		IMSG("Write ESCK%d data to otp success.\n", index);
+	}
+
+	/* should set esck read lock */
+	res = rk_esck_set_read_lock(key_id);
+	if (res) {
+		EMSG("Set ESCK%d read lock failed.\n", index);
 		goto exit;
-	else
-		IMSG("Write oem otp key 1 successfully.");
+	}
 
-
+	IMSG("Set ESCK%d read lock success.\n", index);
 exit:
-	return ret;
+	IMSG("\n");
+
+	return res;
+}
+
+static TEE_Result rk_keylad_test_write_otpkey(uint32_t key_id, uint8_t *key, uint32_t key_len)
+{
+	TEE_Result res = TEE_SUCCESS;
+	bool is_written = false;
+	int index = key_id - RK_OEM_OTP_KEY0;
+
+	IMSG("Start write OEM KEY%d data to otp...\n", index);
+
+	res = rk_is_oem_otp_key_written(key_id, &is_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support otp key. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("OEM KEY%d is locked skip write.\n", index);
+		goto exit;
+	} else if (res) {
+		EMSG("Check OEM KEY%d is written failed.\n", index);
+		goto exit;
+	}
+
+	if (!is_written) {
+		ta_dump_hex("OEM KEY", key, key_len);
+		res = rk_write_oem_otp_key(key_id, key, key_len);
+		if (res) {
+			EMSG("Write OEM KEY%d is written failed.\n", index);
+			goto exit;
+		}
+
+		IMSG("Write OEM KEY%d data to otp success.\n", index);
+	}
+
+	/* should set oem otp key read lock */
+	res = rk_oem_otp_key_set_read_lock(key_id);
+	if (res) {
+		EMSG("Set OEM KEY%d read lock failed.\n", index);
+		goto exit;
+	}
+
+	IMSG("Set OEM KEY%d read lock success.\n", index);
+exit:
+	IMSG("\n");
+
+	return res;
+}
+
+TEE_Result handle_keylad_write(void)
+{
+	rk_keylad_test_write_esck(g_test_esck_key_id, (uint8_t *)esck_data, sizeof(esck_data));
+
+	rk_keylad_test_write_otpkey(g_test_oem_key_id, (uint8_t *)otp_key1, sizeof(otp_key1));
+
+	return TEE_SUCCESS;
 }
 
 static TEE_Result rk_keylad_hmac_test(uint32_t algo, const char *name)
@@ -667,10 +555,22 @@ exit:
 TEE_Result handle_keylad_hmac(void)
 {
 	TEE_Result res = TEE_SUCCESS;
+	bool is_key_written = false;
 
 	IMSG("---------------------------- %s start --------------------------\n", __func__);
 
-	if (!rk_is_oem_otp_key_written(g_test_oem_key_id)) {
+	res = rk_is_oem_otp_key_written(g_test_oem_key_id, &is_key_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support otp key. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("OEM KEY%u is locked.\n", g_test_oem_key_id);
+	} else if (res) {
+		EMSG("Check OEM KEY%u is written failed.\n", g_test_oem_key_id);
+		goto exit;
+	}
+
+	if (!is_key_written && res != TEE_ERROR_ACCESS_DENIED) {
 		IMSG("Please write OEM KEY%u first [ rktest keylad_write ] !!!!!!!!!!!\n",
 		     g_test_oem_key_id);
 		res = TEE_ERROR_BAD_STATE;
@@ -683,6 +583,7 @@ TEE_Result handle_keylad_hmac(void)
 	rk_keylad_hmac_test(TEE_ALG_HMAC_SHA512, "HMAC_SHA512");
 	rk_keylad_hmac_test(TEE_ALG_HMAC_SM3,    "HMAC_SM3");
 
+	res = TEE_SUCCESS;
 exit:
 	IMSG("---------------------------- %s finish --------------------------\n", __func__);
 

@@ -120,6 +120,11 @@ enum RK_OEM_OTP_KEYID {
 	RK_OEM_OTP_KEYMAX
 };
 
+enum RK_ESCK_KEYID {
+	RK_ESCK_KEY0 = 0,
+	RK_ESCK_KEYMAX
+};
+
 crypto_ctx_t *rk_crypto_malloc_ctx(void);
 void rk_crypto_free_ctx(crypto_ctx_t **ctx);
 
@@ -200,4 +205,17 @@ TEE_Result rk_pkcs5_pbkdf2_hmac(uint8_t *password, uint32_t password_len,
 
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
+
+TEE_Result rk_oem_otp_key_set_read_lock(enum RK_OEM_OTP_KEYID key_id);
+
+TEE_Result rk_esck_set_read_lock(enum RK_ESCK_KEYID key_id);
+
+TEE_Result rk_is_oem_otp_key_written(enum RK_OEM_OTP_KEYID key_id, bool *is_written);
+
+TEE_Result rk_is_esck_written(enum RK_ESCK_KEYID key_id, bool *is_written);
+
+TEE_Result rk_write_oem_otp_key(enum RK_OEM_OTP_KEYID key_id, uint8_t *key, uint32_t key_len);
+
+TEE_Result rk_write_esck(enum RK_ESCK_KEYID key_id, uint8_t *key, uint32_t key_len);
+
 #endif /* RK_CRYPTO_API_H */

@@ -13,6 +13,15 @@
 
 #define CRYPTO_DEBUG		0
 
+#define STORAGE_UUID { 0x2d26d8a8, 0x5134, 0x4dd8, \
+		{ 0xb3, 0x2f, 0xb3, 0x4b, 0xce, 0xeb, 0xc4, 0x71 } }
+#define STORAGE_CMD_WRITE_OEM_OTP_KEY			14
+#define STORAGE_CMD_SET_OEM_HR_OTP_READ_LOCK		15
+#define STORAGE_CMD_OEM_OTP_KEY_IS_WRITTEN		16
+#define STORAGE_CMD_WRITE_ESCK_KEY			27
+#define STORAGE_CMD_ESCK_KEY_IS_WRITTEN			28
+#define STORAGE_CMD_SET_ESCK_KEY_MASK			29
+
 #define RK_CRYPTO_SERVICE_UUID	{ 0x0cacdb5d, 0x4fea, 0x466c, \
 		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
 
@@ -2860,5 +2869,296 @@ TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32
 
 	sta_session = TEE_HANDLE_NULL;
 
+	return res;
+}
+
+TEE_Result rk_oem_otp_key_set_read_lock(enum RK_OEM_OTP_KEYID key_id)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_OEM_OTP_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a = key_id;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_SET_OEM_HR_OTP_READ_LOCK,
+				  nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS)
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+exit:
+	return res;
+}
+
+TEE_Result rk_esck_set_read_lock(enum RK_ESCK_KEYID key_id)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_ESCK_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a = key_id;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_SET_ESCK_KEY_MASK,
+				  nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS)
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+exit:
+	return res;
+}
+
+TEE_Result rk_is_oem_otp_key_written(enum RK_OEM_OTP_KEYID key_id, bool *is_written)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_OEM_OTP_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+
+	if (!is_written)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	*is_written = false;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INOUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a = key_id;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_OEM_OTP_KEY_IS_WRITTEN,
+				  nParamTypes, taParams, &origin);
+	if (res &&
+	    res != TEE_ERROR_NOT_SUPPORTED &&
+	    res != TEE_ERROR_ACCESS_DENIED) {
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+	}
+
+	if (res == TEE_SUCCESS)
+		*is_written = taParams[0].value.b;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+exit:
+	return res;
+}
+
+TEE_Result rk_is_esck_written(enum RK_ESCK_KEYID key_id, bool *is_written)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_ESCK_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (!is_written)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	*is_written = false;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INOUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a = key_id;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_ESCK_KEY_IS_WRITTEN,
+				  nParamTypes, taParams, &origin);
+	if (res &&
+	    res != TEE_ERROR_NOT_SUPPORTED &&
+	    res != TEE_ERROR_ACCESS_DENIED) {
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+	}
+
+	if (res == TEE_SUCCESS)
+		*is_written = taParams[0].value.b;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+exit:
+	return res;
+}
+
+TEE_Result rk_write_oem_otp_key(enum RK_OEM_OTP_KEYID key_id, uint8_t *key, uint32_t key_len)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_OEM_OTP_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (!key || key_len > 32)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a       = key_id;
+	taParams[1].memref.size   = key_len;
+	taParams[1].memref.buffer = key;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_WRITE_OEM_OTP_KEY,
+				  nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+	}
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+exit:
+	return res;
+}
+
+TEE_Result rk_write_esck(enum RK_ESCK_KEYID key_id, uint8_t *key, uint32_t key_len)
+{
+	TEE_UUID sta_uuid = STORAGE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	if (key_id > RK_ESCK_KEYMAX)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (!key || key_len != 16)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		goto exit;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].value.a       = key_id;
+	taParams[1].memref.size   = key_len;
+	taParams[1].memref.buffer = key;
+
+	res = TEE_InvokeTACommand(sta_session, 0, STORAGE_CMD_WRITE_ESCK_KEY,
+				  nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+	}
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+exit:
 	return res;
 }
