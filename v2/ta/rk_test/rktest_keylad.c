@@ -7,64 +7,6 @@
 #include "rktest_handle.h"
 #include "../rk_public_api/rk_crypto_api.h"
 
-typedef struct {
-	uint32_t tsp_index;
-	uint32_t key_group;
-	uint32_t is_odd_cw;
-	uint32_t reserved;
-} keylad_tsp_cfg;
-
-typedef struct {
-	uint32_t algo;
-	uint32_t mode;
-	uint32_t enc;
-	uint32_t len;
-	uint8_t buff[32];
-	uint8_t iv[16];
-} keylad_data_t;
-
-typedef struct {
-	keylad_data_t ek3;
-	keylad_data_t ek2;
-	keylad_data_t ek1;
-	keylad_data_t nonce;
-} keylad_flow_data;
-
-/* must same with enum RK_CRYPTO_ALGO */
-enum RK_KEYLAD_ALGO {
-	KL_ALGO_AES = 1,
-	KL_ALGO_DES,
-	KL_ALGO_TDES,
-	KL_ALGO_SM4,
-	KL_ALGO_MAX
-};
-
-/* must same with enum RK_CIPIHER_MODE  */
-enum RK_KEYLAD_MODE {
-	KL_MODE_ECB = 0,
-	KL_MODE_CBC,
-	KL_MODE_CTS,
-	KL_MODE_CTR,
-	KL_MODE_CFB,
-	KL_MODE_OFB,
-	KL_MODE_XTS,
-	KL_MODE_CCM,
-	KL_MODE_GCM,
-	KL_MODE_CMAC,
-	KL_MODE_CBC_MAC,
-	KL_MODE_MAX
-};
-
-/* Algorithm operation */
-#define RK_MODE_ENCRYPT			1
-#define RK_MODE_DECRYPT			0
-
-#define RK_CRYPTO_SERVICE_UUID	{ 0x0cacdb5d, 0x4fea, 0x466c, \
-		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
-#define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL		0x00000004
-#define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE		0x00000005
-#define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC	0x00000006
-
 static const uint32_t g_test_oem_key_id = RK_OEM_OTP_KEY1;
 static const uint32_t g_test_esck_key_id = RK_ESCK_KEY0;
 
@@ -141,10 +83,49 @@ static const char *kl_mode2name[] = {
 
 #define GET_ENC_NAME(x) ((x) == RK_MODE_DECRYPT ? "DECRYPT" : "ENCRYPT")
 
-static void rk_init_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *da, bool is_derive)
+static void rk_dump_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *da, bool is_derive)
 {
 	const char *flow_name = is_derive ? "DERIVE" : "NORMAL";
 
+	IMSG("========================= %s CW param =========================\n", flow_name);
+	IMSG("Ek3(K2)    using \t%4s %s %3ubits %s\n",
+	     kl_algo2name[flow_data->ek3.algo],
+	     kl_mode2name[flow_data->ek3.mode],
+	     flow_data->ek3.len * 8,
+	     GET_ENC_NAME(flow_data->ek3.enc));
+	IMSG("Ek2(K1)    using \t%4s %s %3ubits %s\n",
+	     kl_algo2name[flow_data->ek2.algo],
+	     kl_mode2name[flow_data->ek2.mode],
+	     flow_data->ek2.len * 8,
+	     GET_ENC_NAME(flow_data->ek2.enc));
+	IMSG("Ek1(CW)    using \t%4s %s %3ubits %s\n",
+	     kl_algo2name[flow_data->ek1.algo],
+	     kl_mode2name[flow_data->ek1.mode],
+	     flow_data->ek1.len * 8,
+	     GET_ENC_NAME(flow_data->ek1.enc));
+
+	IMSG("========================= %s DA param =========================\n", flow_name);
+	IMSG("Ek2(K2)    using \t%4s %s %3ubits %s\n",
+	     kl_algo2name[flow_data->ek2.algo],
+	     kl_mode2name[flow_data->ek2.mode],
+	     flow_data->ek2.len * 8,
+	     GET_ENC_NAME(flow_data->ek2.enc));
+	IMSG("Dk2(Nonce) using \t%4s %s %3ubits %s\n",
+	     kl_algo2name[flow_data->nonce.algo],
+	     kl_mode2name[flow_data->nonce.mode],
+	     da->len * 8,
+	     GET_ENC_NAME(da->enc));
+
+	if (is_derive)
+		ta_dump_hex("DERIVE_CW", cw_data_derive, sizeof(cw_data_derive));
+	else
+		ta_dump_hex("NORMAL_CW", cw_data_normal, sizeof(cw_data_normal));
+
+	IMSG("============================================================\n");
+}
+
+static void rk_init_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *da, bool is_derive)
+{
 	memset(flow_data, 0x00, sizeof(*flow_data));
 
 	flow_data->ek3.algo   = is_derive ? KL_ALGO_TDES : KL_ALGO_AES;
@@ -173,57 +154,17 @@ static void rk_init_flow_test_data(keylad_flow_data *flow_data, keylad_data_t *d
 	memcpy(flow_data->nonce.buff, nonce_data, sizeof(nonce_data));
 
 	memset(da, 0x00, sizeof(*da));
-	da->algo = is_derive ? KL_ALGO_TDES : KL_ALGO_AES;
-	da->mode = KL_MODE_ECB;
-	da->enc  = RK_MODE_DECRYPT;
+	da->algo = flow_data->nonce.algo;
+	da->mode = flow_data->nonce.mode;
+	da->enc  = flow_data->nonce.enc;
 	da->len  = sizeof(da_data_normal);
-
-	IMSG("========================= %s CW param =========================\n", flow_name);
-	IMSG("Ek3(K2)    using \t%4s %s %3ubits %s\n",
-	     kl_algo2name[flow_data->ek3.algo],
-	     kl_mode2name[flow_data->ek3.mode],
-	     flow_data->ek3.len * 8,
-	     GET_ENC_NAME(flow_data->ek3.enc));
-	IMSG("Ek2(K1)    using \t%4s %s %3ubits %s\n",
-	     kl_algo2name[flow_data->ek2.algo],
-	     kl_mode2name[flow_data->ek2.mode],
-	     flow_data->ek2.len * 8,
-	     GET_ENC_NAME(flow_data->ek2.enc));
-	IMSG("Ek1(CW)    using \t%4s %s %3ubits %s\n",
-	     kl_algo2name[flow_data->ek1.algo],
-	     kl_mode2name[flow_data->ek1.mode],
-	     flow_data->ek1.len * 8,
-	     GET_ENC_NAME(flow_data->ek1.enc));
-
-	IMSG("========================= %s DA param =========================\n", flow_name);
-	IMSG("Ek2(K2)    using \t%4s %s %3ubits %s\n",
-	     kl_algo2name[flow_data->ek2.algo],
-	     kl_mode2name[flow_data->ek2.mode],
-	     flow_data->ek2.len * 8,
-	     GET_ENC_NAME(flow_data->ek2.enc));
-	IMSG("Dk2(Nonce) using \t%4s %s %3ubits %s\n",
-	     kl_algo2name[da->algo],
-	     kl_mode2name[da->mode],
-	     da->len * 8,
-	     GET_ENC_NAME(da->enc));
-
-	if (is_derive)
-		ta_dump_hex("DERIVE_CW", cw_data_derive, sizeof(cw_data_derive));
-	else
-		ta_dump_hex("NORMAL_CW", cw_data_normal, sizeof(cw_data_normal));
-
-	IMSG("============================================================\n");
 }
 
 static TEE_Result rk_keylad_flow_normal_test(void)
 {
-	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
 	bool is_key_written = false;
 	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
+
 	uint32_t otp_key_id = 0;
 	keylad_tsp_cfg tsp_cfg;
 	keylad_data_t da;
@@ -248,22 +189,6 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 		goto exit;
 	}
 
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		return res;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INOUT,
-				      TEE_PARAM_TYPE_MEMREF_INOUT);
-
 	/* set test param */
 	otp_key_id = g_test_oem_key_id;
 
@@ -274,19 +199,13 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 	tsp_cfg.key_group = 1;
 	tsp_cfg.is_odd_cw = 1;
 
-	taParams[0].value.a       = otp_key_id;
-	taParams[1].memref.size   = sizeof(tsp_cfg);
-	taParams[1].memref.buffer = &tsp_cfg;
-	taParams[2].memref.size   = sizeof(flow_data);
-	taParams[2].memref.buffer = &flow_data;
-	taParams[3].memref.size   = sizeof(da);
-	taParams[3].memref.buffer = &da;
-
-	res = TEE_InvokeTACommand(sta_session, 0, CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL,
-				  nParamTypes, taParams, &origin);
+	res = rk_keylad_flow_normal(otp_key_id, &tsp_cfg, &flow_data, &da);
 	if (res != TEE_SUCCESS) {
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+		EMSG("rk_keylad_flow_normal returned 0x%x\n", res);
+		goto exit;
 	}
+
+	rk_dump_flow_test_data(&flow_data, &da, false);
 
 	if (res || da.len != sizeof(da_data_normal) || memcmp(da_data_normal, da.buff, da.len)) {
 		if (res == TEE_ERROR_NOT_SUPPORTED)
@@ -297,9 +216,6 @@ static TEE_Result rk_keylad_flow_normal_test(void)
 		IMSG("compare da PASS!\n");
 	}
 
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
 exit:
 	IMSG("---------------------------- %s finish --------------------------\n", __func__);
 
@@ -308,14 +224,9 @@ exit:
 
 static TEE_Result rk_keylad_flow_derive_test(void)
 {
-	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
-	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
-	uint32_t origin;
 	TEE_Result res;
-	TEE_Param taParams[4];
-	uint32_t nParamTypes;
 	bool is_key_written = false;
-	uint32_t vendor_id = 0;
+	uint16_t vendor_id = 0;
 	keylad_tsp_cfg tsp_cfg;
 	keylad_data_t da;
 	keylad_flow_data flow_data;
@@ -338,22 +249,6 @@ static TEE_Result rk_keylad_flow_derive_test(void)
 		goto exit;
 	}
 
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE,
-				      TEE_PARAM_TYPE_NONE);
-
-	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
-	if (res != TEE_SUCCESS) {
-		EMSG("TEE_OpenTASession failed\n");
-		return res;
-	}
-
-	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INPUT,
-				      TEE_PARAM_TYPE_MEMREF_INOUT,
-				      TEE_PARAM_TYPE_MEMREF_INOUT);
-
 	/* set test param */
 	vendor_id = 0xbeef;
 
@@ -364,19 +259,13 @@ static TEE_Result rk_keylad_flow_derive_test(void)
 	tsp_cfg.key_group = 0;
 	tsp_cfg.is_odd_cw = 0;
 
-	taParams[0].value.a       = vendor_id;
-	taParams[1].memref.size   = sizeof(tsp_cfg);
-	taParams[1].memref.buffer = &tsp_cfg;
-	taParams[2].memref.size   = sizeof(flow_data);
-	taParams[2].memref.buffer = &flow_data;
-	taParams[3].memref.size   = sizeof(da);
-	taParams[3].memref.buffer = &da;
-
-	res = TEE_InvokeTACommand(sta_session, 0, CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE,
-				  nParamTypes, taParams, &origin);
+	res = rk_keylad_flow_derive(vendor_id, &tsp_cfg, &flow_data, &da);
 	if (res != TEE_SUCCESS) {
-		EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+		EMSG("rk_keylad_flow_derive returned 0x%x\n", res);
+		goto exit;
 	}
+
+	rk_dump_flow_test_data(&flow_data, &da, true);
 
 	if (res || da.len != sizeof(da_data_derive) || memcmp(da_data_derive, da.buff, da.len)) {
 		if (res == TEE_ERROR_NOT_SUPPORTED)
@@ -386,10 +275,6 @@ static TEE_Result rk_keylad_flow_derive_test(void)
 	} else {
 		IMSG("compare da PASS!\n");
 	}
-
-	TEE_CloseTASession(sta_session);
-
-	sta_session = TEE_HANDLE_NULL;
 
 exit:
 	IMSG("---------------------------- %s finish --------------------------\n", __func__);

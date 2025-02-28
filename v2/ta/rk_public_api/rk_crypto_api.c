@@ -24,7 +24,8 @@
 
 #define RK_CRYPTO_SERVICE_UUID	{ 0x0cacdb5d, 0x4fea, 0x466c, \
 		{ 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } }
-
+#define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL		0x00000004
+#define CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE		0x00000005
 #define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC	0x00000006
 
 static uint32_t long2byte(uint64_t value, uint8_t ch[8])
@@ -2864,6 +2865,100 @@ TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32
 
 	if (res == TEE_SUCCESS)
 		*mac_len = taParams[3].memref.size;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+	return res;
+}
+
+TEE_Result rk_keylad_flow_normal(enum RK_OEM_OTP_KEYID keyid, keylad_tsp_cfg *tsp_cfg,
+				 keylad_flow_data *flow_data, keylad_data_t *da)
+{
+	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		return res;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INOUT,
+				      TEE_PARAM_TYPE_MEMREF_INOUT);
+
+	taParams[0].value.a       = keyid;
+	taParams[1].memref.size   = sizeof(*tsp_cfg);
+	taParams[1].memref.buffer = tsp_cfg;
+	taParams[2].memref.size   = sizeof(*flow_data);
+	taParams[2].memref.buffer = flow_data;
+	taParams[3].memref.size   = sizeof(*da);
+	taParams[3].memref.buffer = da;
+
+	res = TEE_InvokeTACommand(sta_session, 0, CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL,
+				  nParamTypes, taParams, &origin);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("CRYPTO_SERVICE_CMD_KEYLAD_FLOW_NORMAL not support.");
+	}
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+	return res;
+}
+
+TEE_Result rk_keylad_flow_derive(uint16_t vendor_id, keylad_tsp_cfg *tsp_cfg,
+				 keylad_flow_data *flow_data, keylad_data_t *da)
+{
+	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	uint32_t nParamTypes;
+	TEE_Param taParams[4];
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		return res;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_VALUE_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_INOUT,
+				      TEE_PARAM_TYPE_MEMREF_INOUT);
+
+	taParams[0].value.a       = vendor_id;
+	taParams[1].memref.size   = sizeof(*tsp_cfg);
+	taParams[1].memref.buffer = tsp_cfg;
+	taParams[2].memref.size   = sizeof(*flow_data);
+	taParams[2].memref.buffer = flow_data;
+	taParams[3].memref.size   = sizeof(*da);
+	taParams[3].memref.buffer = da;
+
+	res = TEE_InvokeTACommand(sta_session, 0, CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE,
+				  nParamTypes, taParams, &origin);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("CRYPTO_SERVICE_CMD_KEYLAD_FLOW_DERIVE not support.");
+	}
 
 	TEE_CloseTASession(sta_session);
 

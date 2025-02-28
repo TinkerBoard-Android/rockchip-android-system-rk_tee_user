@@ -125,6 +125,58 @@ enum RK_ESCK_KEYID {
 	RK_ESCK_KEYMAX
 };
 
+/* must same with enum RK_CRYPTO_ALGO */
+enum RK_KEYLAD_ALGO {
+	KL_ALGO_AES = 1,
+	KL_ALGO_DES,
+	KL_ALGO_TDES,
+	KL_ALGO_SM4,
+	KL_ALGO_MAX
+};
+
+/* must same with enum RK_CIPIHER_MODE  */
+enum RK_KEYLAD_MODE {
+	KL_MODE_ECB = 0,
+	KL_MODE_CBC,
+	KL_MODE_CTS,
+	KL_MODE_CTR,
+	KL_MODE_CFB,
+	KL_MODE_OFB,
+	KL_MODE_XTS,
+	KL_MODE_CCM,
+	KL_MODE_GCM,
+	KL_MODE_CMAC,
+	KL_MODE_CBC_MAC,
+	KL_MODE_MAX
+};
+
+/* Algorithm operation */
+#define RK_MODE_ENCRYPT			1
+#define RK_MODE_DECRYPT			0
+
+typedef struct {
+	uint32_t tsp_index;
+	uint32_t key_group;
+	uint32_t is_odd_cw;
+	uint32_t reserved;
+} keylad_tsp_cfg;
+
+typedef struct {
+	uint32_t algo;
+	uint32_t mode;
+	uint32_t enc;
+	uint32_t len;
+	uint8_t buff[32];
+	uint8_t iv[16];
+} keylad_data_t;
+
+typedef struct {
+	keylad_data_t ek3;
+	keylad_data_t ek2;
+	keylad_data_t ek1;
+	keylad_data_t nonce;
+} keylad_flow_data;
+
 crypto_ctx_t *rk_crypto_malloc_ctx(void);
 void rk_crypto_free_ctx(crypto_ctx_t **ctx);
 
@@ -205,6 +257,12 @@ TEE_Result rk_pkcs5_pbkdf2_hmac(uint8_t *password, uint32_t password_len,
 
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
+
+TEE_Result rk_keylad_flow_normal(enum RK_OEM_OTP_KEYID keyid, keylad_tsp_cfg *tsp_cfg,
+				 keylad_flow_data *flow_data, keylad_data_t *da);
+
+TEE_Result rk_keylad_flow_derive(uint16_t vendor_id, keylad_tsp_cfg *tsp_cfg,
+				 keylad_flow_data *flow_data, keylad_data_t *da);
 
 TEE_Result rk_oem_otp_key_set_read_lock(enum RK_OEM_OTP_KEYID key_id);
 
