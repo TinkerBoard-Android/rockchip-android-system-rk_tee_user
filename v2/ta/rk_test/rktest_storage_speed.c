@@ -14,6 +14,7 @@ TEE_Result handle_storage_speed(uint32_t param_types, TEE_Param params[4])
 	TEE_ObjectHandle ob_handle;
 	uint32_t flags = TEE_DATA_FLAG_ACCESS_READ |
 			 TEE_DATA_FLAG_ACCESS_WRITE | TEE_DATA_FLAG_ACCESS_WRITE_META;
+	uint32_t create_flags = flags | TEE_DATA_FLAG_OVERWRITE;
 	uint8_t object_id_1[] = {0x05, 0x06, 0x07, 0x08};
 	uint32_t count = 0;
 	void *storage_buf;
@@ -43,7 +44,7 @@ TEE_Result handle_storage_speed(uint32_t param_types, TEE_Param params[4])
 	//Create
 	TEE_GetSystemTime(&time1);
 	res = TEE_CreatePersistentObject(storage_type, object_id_1,
-					 sizeof(object_id_1), flags,
+					 sizeof(object_id_1), create_flags,
 					 TEE_HANDLE_NULL, NULL, 0, &ob_handle);
 	if (res != TEE_SUCCESS) {
 		EMSG("CreatePersistentObject ERR: 0x%x.", res);

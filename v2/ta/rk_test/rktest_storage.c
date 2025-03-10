@@ -14,6 +14,7 @@ TEE_Result handle_storage(void)
 	TEE_ObjectHandle ob_handle;
 	uint32_t flags = TEE_DATA_FLAG_ACCESS_READ |
 			 TEE_DATA_FLAG_ACCESS_WRITE | TEE_DATA_FLAG_ACCESS_WRITE_META;
+	uint32_t create_flags = flags | TEE_DATA_FLAG_OVERWRITE;
 	uint8_t object_id_1[] = {0x01, 0x02, 0x03, 0x04};
 	uint8_t w_data[] = "Read and Write test.";
 	uint8_t r_data[32] = {'\0'};
@@ -33,7 +34,7 @@ TEE_Result handle_storage(void)
 	 */
 	//Create
 	res = TEE_CreatePersistentObject(TEE_STORAGE_PRIVATE, object_id_1,
-					 sizeof(object_id_1), flags,
+					 sizeof(object_id_1), create_flags,
 					 TEE_HANDLE_NULL, NULL, 0, &ob_handle);
 	if (res != TEE_SUCCESS) {
 		EMSG("CreatePersistentObject ERR: 0x%x.", res);
