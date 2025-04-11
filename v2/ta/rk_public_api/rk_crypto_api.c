@@ -2815,6 +2815,50 @@ exit:
 	return res;
 }
 
+TEE_Result rk_user_ta_cipher(rk_cipher_config *config, uint8_t *src, uint32_t len)
+{
+    TEE_UUID sta_uuid = { 0x0cacdb5d, 0x4fea, 0x466c,
+                         { 0x97, 0x16, 0x3d, 0x54, 0x16, 0x52, 0x83, 0x0f } };
+    TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+    uint32_t origin;
+    TEE_Result res;
+    TEE_Param taParams[4];
+    uint32_t nParamTypes;
+
+    //IMSG("--------------TEE_OpenTASession------------\n");
+    nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+                                  TEE_PARAM_TYPE_NONE,
+                                  TEE_PARAM_TYPE_NONE,
+                                  TEE_PARAM_TYPE_NONE);
+
+    res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+    if (res != TEE_SUCCESS) {
+        EMSG("TEE_OpenTASession failed\n");
+        return res;
+    }
+
+    nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_MEMREF_INPUT,
+                                  TEE_PARAM_TYPE_MEMREF_INOUT,
+                                  TEE_PARAM_TYPE_NONE,
+                                  TEE_PARAM_TYPE_NONE);
+
+    taParams[0].memref.buffer = config;
+    taParams[0].memref.size = sizeof(*config);
+    taParams[1].memref.buffer = src;
+    taParams[1].memref.size = len;
+
+    res = TEE_InvokeTACommand(sta_session, 0, 3, nParamTypes, taParams, &origin);
+    if (res != TEE_SUCCESS) {
+        EMSG("TEE_InvokeTACommand returned 0x%x\n", res);
+    }
+
+    TEE_CloseTASession(sta_session);
+
+    sta_session = TEE_HANDLE_NULL;
+
+    return res;
+}
+
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len)
 {

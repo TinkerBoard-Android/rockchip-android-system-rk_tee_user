@@ -21,6 +21,8 @@
 #define AES_AE_DATA_BLOCK	128
 #define MAX_HASH_BLOCK_SIZE	128 /* SHA-512 is the longest so far */
 
+#define get_ms_diff(old, now) ((int)(((now).seconds - (old).seconds) * 1000 + ((now).millis - (old).millis)))
+
 typedef enum {
 	PKCS7_PADDING = 0,
 	NO_PADDING  = 1,
@@ -111,6 +113,16 @@ typedef struct {
 	uint32_t	is_initiator;
 } rk_sm2_kep_parms;
 
+typedef struct {
+	uint32_t	algo;
+	uint32_t	mode;
+	uint32_t	operation;
+	uint8_t		key[64];
+	uint32_t	key_len;
+	uint8_t		iv[16];
+	void		*reserved;
+} rk_cipher_config;
+
 enum RK_OEM_OTP_KEYID {
 	RK_OEM_OTP_KEY0 = 0,
 	RK_OEM_OTP_KEY1 = 1,
@@ -123,6 +135,31 @@ enum RK_OEM_OTP_KEYID {
 enum RK_ESCK_KEYID {
 	RK_ESCK_KEY0 = 0,
 	RK_ESCK_KEYMAX
+};
+
+/* Crypto algorithm */
+enum RK_CRYPTO_ALGO {
+	RK_ALGO_AES = 1,
+	RK_ALGO_DES,
+	RK_ALGO_TDES,
+	RK_ALGO_SM4,
+	RK_ALGO_ALGO_MAX
+};
+
+/* Crypto mode */
+enum RK_CIPIHER_MODE {
+	RK_CIPHER_MODE_ECB = 0,
+	RK_CIPHER_MODE_CBC = 1,
+	RK_CIPHER_MODE_CTS = 2,
+	RK_CIPHER_MODE_CTR = 3,
+	RK_CIPHER_MODE_CFB = 4,
+	RK_CIPHER_MODE_OFB = 5,
+	RK_CIPHER_MODE_XTS = 6,
+	RK_CIPHER_MODE_CCM = 7,
+	RK_CIPHER_MODE_GCM = 8,
+	RK_CIPHER_MODE_CMAC = 9,
+	RK_CIPHER_MODE_CBC_MAC = 10,
+	RK_CIPHER_MODE_MAX
 };
 
 /* must same with enum RK_CRYPTO_ALGO */
@@ -254,6 +291,8 @@ TEE_Result rk_hkdf_genkey(uint8_t *ikm, uint32_t ikm_len,
 TEE_Result rk_pkcs5_pbkdf2_hmac(uint8_t *password, uint32_t password_len,
 				uint8_t *salt, uint32_t salt_len, uint32_t iterations,
 				uint32_t algo, uint32_t key_len, uint8_t *out_key);
+
+TEE_Result rk_user_ta_cipher(rk_cipher_config *config, uint8_t *src, uint32_t len);
 
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
