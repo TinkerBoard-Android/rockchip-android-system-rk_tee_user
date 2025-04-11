@@ -33,6 +33,7 @@ typedef enum {
 	KEYLAD_TEST,
 	KEYLAD_WRITE,
 	KEYLAD_HMAC,
+	KEYLAD_CIPHER,
 } enum_func;
 
 TEEC_Result rk_test(uint32_t invoke_command);

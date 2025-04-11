@@ -111,6 +111,8 @@ TEE_Result TA_InvokeCommandEntryPoint(void *sess_ctx, uint32_t cmd_id,
 		return handle_keylad_write();
 	case RKTEST_TA_CMD_KEYLAD_HMAC:
 		return handle_keylad_hmac();
+	case RKTEST_TA_CMD_KEYLAD_CIPHER:
+		return handle_keylad_cipher();
 	default:
 		EMSG("InvokeCommandEntry: BAD PARAMETERS!");
 		return TEE_ERROR_BAD_PARAMETERS;

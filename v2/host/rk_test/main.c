@@ -45,6 +45,7 @@ static const struct {
 	{"keylad_test",			KEYLAD_TEST},
 	{"keylad_write",		KEYLAD_WRITE},
 	{"keylad_hmac",			KEYLAD_HMAC},
+	{"keylad_cipher",		KEYLAD_CIPHER},
 	{NULL,				TEST_NULL},
 };
 

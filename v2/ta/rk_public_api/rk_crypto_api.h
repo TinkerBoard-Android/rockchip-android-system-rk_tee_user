@@ -294,6 +294,9 @@ TEE_Result rk_pkcs5_pbkdf2_hmac(uint8_t *password, uint32_t password_len,
 
 TEE_Result rk_user_ta_cipher(rk_cipher_config *config, uint8_t *src, uint32_t len);
 
+TEE_Result rk_keylad_cipher(enum RK_OEM_OTP_KEYID otp_keyid, rk_cipher_config *config,
+			    uint8_t *src, uint32_t len);
+
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
 
