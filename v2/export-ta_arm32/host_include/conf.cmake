@@ -1,5 +1,5 @@
 # auto-generated TEE configuration file
-# TEE version 3.13.0-876-g6b9b39300
+# TEE version 3.13.0-993-g106240c23
 set(CFG_AES_GCM_TABLE_BASED y)
 set(CFG_ARM32_ta_arm32 y)
 set(CFG_ARM64_core y)
@@ -86,6 +86,7 @@ set(CFG_EARLY_TA_COMPRESS y)
 # CFG_ENABLE_SCTLR_RR is not set 
 # CFG_ENABLE_SCTLR_Z is not set 
 # CFG_EXTERNAL_DTB_OVERLAY is not set 
+set(CFG_FAULT_MITIGATION y)
 set(CFG_FTRACE_BUF_WHEN_FULL shift)
 # CFG_FTRACE_SUPPORT is not set 
 set(CFG_FTRACE_US_MS 10000)

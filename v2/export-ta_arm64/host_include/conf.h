@@ -86,6 +86,7 @@
 /* CFG_ENABLE_SCTLR_RR is not set */
 /* CFG_ENABLE_SCTLR_Z is not set */
 /* CFG_EXTERNAL_DTB_OVERLAY is not set */
+#define CFG_FAULT_MITIGATION 1
 #define CFG_FTRACE_BUF_WHEN_FULL shift
 /* CFG_FTRACE_SUPPORT is not set */
 #define CFG_FTRACE_US_MS 10000

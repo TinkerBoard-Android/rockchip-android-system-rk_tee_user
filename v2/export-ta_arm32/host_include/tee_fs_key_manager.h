@@ -16,6 +16,7 @@
 #define TEE_FS_KM_TSK_SIZE          TEE_SHA256_HASH_SIZE
 #define TEE_FS_KM_FEK_SIZE          16  /* bytes */
 
+TEE_Result tee_fs_init_key_manager(void);
 TEE_Result tee_fs_generate_fek(const TEE_UUID *uuid, void *encrypted_fek,
 			       size_t fek_size);
 TEE_Result tee_fs_crypt_block(const TEE_UUID *uuid, uint8_t *out,
