@@ -30,5 +30,6 @@ TEE_Result handle_keylad_test(void);
 TEE_Result handle_keylad_write(void);
 TEE_Result handle_keylad_hmac(void);
 TEE_Result handle_keylad_cipher(void);
+TEE_Result handle_keylad_aead(void);
 
 #endif /*RKTEST_HANDLE_H*/

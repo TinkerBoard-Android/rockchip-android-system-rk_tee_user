@@ -552,3 +552,101 @@ exit:
 
 	return res;
 }
+
+static TEE_Result rk_keylad_aead_test(void)
+{
+	uint32_t res;
+	uint32_t otp_keyid = g_test_oem_key_id;
+	rk_aead_config config;
+	uint32_t algo = RK_ALGO_AES;
+	uint32_t mode = RK_CIPHER_MODE_GCM;
+	uint32_t key_len = sizeof(otp_key1);
+	uint8_t iv[] = {
+		0x10, 0x44, 0x80, 0xb3, 0x88, 0x5f, 0x02, 0x03,
+		0x05, 0x21, 0x07, 0xc9,
+	};
+	uint8_t aad_data[] = {
+		0x4a, 0xbc, 0x6c, 0x10, 0x5a, 0xb1, 0x38, 0xef,
+		0x6e, 0x1e, 0xdf, 0x4c,
+	};
+	uint8_t data[] = {
+		0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+		0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+		0x4a, 0xbc, 0x6c, 0x10, 0x5a, 0xb1, 0x38, 0xef,
+		0x4a, 0xbc, 0x6c, 0x10, 0x5a,
+	};
+	uint8_t check_data[] = {
+		0x16, 0x16, 0x67, 0x39, 0xf9, 0xdd, 0x5f, 0xcb,
+		0x49, 0x2c, 0xeb, 0x96, 0xc8, 0x88, 0xc5, 0x1e,
+		0xec, 0xb3, 0x4d, 0xe9, 0x03, 0x0a, 0x4d, 0xd6,
+		0xa7, 0x58, 0x50, 0x9e, 0xec,
+	};
+	uint8_t check_tag[16] = {
+		0x98, 0x86, 0x83, 0xbc, 0x9b, 0xb4, 0x62, 0xac,
+		0x2f, 0xa5, 0xc3, 0xcd, 0x41, 0xa8, 0x19, 0x40,
+	};
+
+	config.algo = algo;
+	config.mode = mode;
+	config.operation = RK_MODE_ENCRYPT;
+	config.key_len = key_len;
+	config.reserved = NULL;
+	config.iv_len = sizeof(iv);
+	TEE_MemMove(config.iv, iv, sizeof(iv));
+
+	res = rk_keylad_aead(otp_keyid, &config, aad_data, sizeof(aad_data), data, sizeof(data));
+	if (res) {
+		EMSG("test rk_keylad_cipher fail! 0x%08x", res);
+		return res;
+	}
+
+	if (memcmp(data, check_data, sizeof(data))) {
+		EMSG("cipher data compare ERR!");
+		res = TEE_ERROR_BAD_STATE;
+	} else {
+		IMSG("cipher data compare OK.");
+	}
+
+	if (memcmp(config.tag, check_tag, sizeof(check_tag))) {
+		EMSG("cipher tag compare ERR!");
+		res = TEE_ERROR_BAD_STATE;
+	} else {
+		IMSG("cipher tag compare OK.");
+	}
+
+	return res;
+}
+
+TEE_Result handle_keylad_aead(void)
+{
+	TEE_Result res = TEE_SUCCESS;
+	bool is_key_written = false;
+
+	IMSG("---------------------------- %s start --------------------------\n", __func__);
+
+	res = rk_is_oem_otp_key_written(g_test_oem_key_id, &is_key_written);
+	if (res == TEE_ERROR_NOT_SUPPORTED) {
+		IMSG("This platform do not support otp key. Skip.");
+		goto exit;
+	} else if (res == TEE_ERROR_ACCESS_DENIED) {
+		IMSG("OEM KEY%u is locked.\n", g_test_oem_key_id);
+	} else if (res) {
+		EMSG("Check OEM KEY%u is written failed.\n", g_test_oem_key_id);
+		goto exit;
+	}
+
+	if (!is_key_written && res != TEE_ERROR_ACCESS_DENIED) {
+		IMSG("Please write OEM KEY%u first [ rktest keylad_write ] !!!!!!!!!!!\n",
+		     g_test_oem_key_id);
+		res = TEE_ERROR_BAD_STATE;
+		goto exit;
+	}
+
+	rk_keylad_aead_test();
+
+	res = TEE_SUCCESS;
+exit:
+	IMSG("---------------------------- %s finish --------------------------\n", __func__);
+
+	return res;
+}

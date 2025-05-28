@@ -458,6 +458,13 @@ static TEEC_Result invoke_keylad_cipher(TEEC_Session *session,
 				  operation, error_origin);
 }
 
+static TEEC_Result invoke_keylad_aead(TEEC_Session *session,
+					TEEC_Operation *operation, uint32_t *error_origin)
+{
+	return TEEC_InvokeCommand(session, RKTEST_TA_CMD_KEYLAD_AEAD,
+				  operation, error_origin);
+}
+
 TEEC_Result rk_test(uint32_t invoke_command)
 {
 	TEEC_Result res = TEEC_SUCCESS;
@@ -574,6 +581,9 @@ TEEC_Result rk_test(uint32_t invoke_command)
 		break;
 	case  KEYLAD_CIPHER:
 		res = invoke_keylad_cipher(&session, &operation, &error_origin);
+		break;
+	case  KEYLAD_AEAD:
+		res = invoke_keylad_aead(&session, &operation, &error_origin);
 		break;
 	default:
 		printf("Doing nothing.\n");

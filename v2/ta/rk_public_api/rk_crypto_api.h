@@ -123,6 +123,18 @@ typedef struct {
 	void		*reserved;
 } rk_cipher_config;
 
+typedef struct {
+	uint32_t	algo;
+	uint32_t	mode;
+	uint32_t	operation;
+	uint8_t		key[64];
+	uint32_t	key_len;
+	uint8_t		iv[16];
+	uint32_t	iv_len;
+	uint8_t		tag[16];
+	void		*reserved;
+} rk_aead_config;
+
 enum RK_OEM_OTP_KEYID {
 	RK_OEM_OTP_KEY0 = 0,
 	RK_OEM_OTP_KEY1 = 1,
@@ -296,6 +308,9 @@ TEE_Result rk_user_ta_cipher(rk_cipher_config *config, uint8_t *src, uint32_t le
 
 TEE_Result rk_keylad_cipher(enum RK_OEM_OTP_KEYID otp_keyid, rk_cipher_config *config,
 			    uint8_t *src, uint32_t len);
+
+TEE_Result rk_keylad_aead(enum RK_OEM_OTP_KEYID otp_keyid, rk_aead_config *config,
+			  uint8_t *aad, uint32_t aad_len, uint8_t *inout, uint32_t len);
 
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
