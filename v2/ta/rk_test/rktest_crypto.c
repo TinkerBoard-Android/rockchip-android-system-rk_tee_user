@@ -203,6 +203,7 @@ TEE_Result handle_crypto_rsa(void)
 	TEE_OperationMode mode;
 	crypto_ctx_t *ctx = NULL;
 	rsa_key_t *key = NULL;
+	rsa_key_t pub_key;
 
 	key = TEE_Malloc(sizeof(rsa_key_t), TEE_MALLOC_FILL_ZERO);
 	if (!key) {
@@ -218,6 +219,12 @@ TEE_Result handle_crypto_rsa(void)
 	}
 	IMSG("RSA gen key done.");
 
+	TEE_MemFill(&pub_key, 0, sizeof(pub_key));
+	pub_key.key_len = key->key_len;
+	pub_key.e_len = key->e_len;
+	TEE_MemMove(pub_key.e, key->e, pub_key.e_len);
+	TEE_MemMove(pub_key.n, key->n, pub_key.key_len);
+
 	//test encrypt
 	algo = TEE_ALG_RSAES_PKCS1_V1_5;
 	mode = TEE_MODE_ENCRYPT;
@@ -227,8 +234,8 @@ TEE_Result handle_crypto_rsa(void)
 		res =  TEE_ERROR_OUT_OF_MEMORY;
 		goto out;
 	}
-	key->d_len = 0;
-	res = rk_rsa_begin(ctx, key, algo, mode);
+
+	res = rk_rsa_begin(ctx, &pub_key, algo, mode);
 	if (res) {
 		EMSG("rk_rsa_begin FAILED! return value: 0x%x", res);
 		goto out;
@@ -251,7 +258,7 @@ TEE_Result handle_crypto_rsa(void)
 		res =  TEE_ERROR_OUT_OF_MEMORY;
 		goto out;
 	}
-	key->d_len = key->key_len;
+
 	res = rk_rsa_begin(ctx, key, algo, mode);
 	if (res) {
 		EMSG("rk_rsa_begin FAILED! return value: 0x%x", res);
@@ -312,8 +319,7 @@ TEE_Result handle_crypto_rsa(void)
 	rk_set_sign_mode(ctx, SIGN_DIGEST);
 	algo = TEE_ALG_RSASSA_PKCS1_V1_5_SHA256;
 	mode = TEE_MODE_VERIFY;
-	key->d_len = 0;
-	res = rk_rsa_begin(ctx, key, algo, mode);
+	res = rk_rsa_begin(ctx, &pub_key, algo, mode);
 	if (res) {
 		EMSG("rk_rsa_begin FAILED! return value: 0x%x", res);
 		goto out;
