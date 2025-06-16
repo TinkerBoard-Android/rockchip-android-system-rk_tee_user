@@ -29,6 +29,7 @@
 #define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_HMAC	0x00000006
 #define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_CIPHER	0x00000008
 #define CRYPTO_SERVICE_CMD_USER_TA_OEM_OTP_KEY_AEAD     0x0000000A
+#define CRYPTO_SERVICE_CMD_USER_TA_KEYLAD_CMAC_KDF	0x0000000B
 
 static uint32_t long2byte(uint64_t value, uint8_t ch[8])
 {
@@ -3007,6 +3008,80 @@ TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32
 
 	if (res == TEE_SUCCESS)
 		*mac_len = taParams[3].memref.size;
+
+	TEE_CloseTASession(sta_session);
+
+	sta_session = TEE_HANDLE_NULL;
+
+	return res;
+}
+
+TEE_Result rk_keylad_cmac_kdf(enum RK_OEM_OTP_KEYID key_id, uint32_t key_len,
+			      uint8_t *label, uint32_t label_len,
+			      uint8_t *context, uint32_t context_len,
+			      uint8_t *ikm, uint32_t ikm_len,
+			      uint8_t *okm, uint32_t okm_len)
+{
+	TEE_UUID sta_uuid = RK_CRYPTO_SERVICE_UUID;
+	TEE_TASessionHandle sta_session = TEE_HANDLE_NULL;
+	uint32_t origin;
+	TEE_Result res;
+	TEE_Param taParams[4];
+	uint32_t nParamTypes;
+	rk_cmac_kdf_config config;
+
+	if (!label || !context || !ikm || !okm)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (label_len > sizeof(config.label))
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (context_len > sizeof(config.context))
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (ikm_len > sizeof(config.ikm))
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	if (key_len != 16 && key_len != 24 && key_len != 32)
+		return TEE_ERROR_BAD_PARAMETERS;
+
+	config.otp_keyid = key_id;
+	config.key_len = key_len;
+	TEE_MemMove(config.label, label, label_len);
+	config.label_len = label_len;
+	TEE_MemMove(config.context, context, context_len);
+	config.context_len = context_len;
+	TEE_MemMove(config.ikm, ikm, ikm_len);
+	config.ikm_len = ikm_len;
+
+	//IMSG("--------------TEE_OpenTASession------------\n");
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	res = TEE_OpenTASession(&sta_uuid, 0, nParamTypes, taParams, &sta_session, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_OpenTASession failed\n");
+		return res;
+	}
+
+	nParamTypes = TEE_PARAM_TYPES(TEE_PARAM_TYPE_MEMREF_INPUT,
+				      TEE_PARAM_TYPE_MEMREF_OUTPUT,
+				      TEE_PARAM_TYPE_NONE,
+				      TEE_PARAM_TYPE_NONE);
+
+	taParams[0].memref.buffer = &config;
+	taParams[0].memref.size = sizeof(config);
+	taParams[1].memref.buffer = okm;
+	taParams[1].memref.size = okm_len;
+
+	res = TEE_InvokeTACommand(sta_session, 0,
+				  CRYPTO_SERVICE_CMD_USER_TA_KEYLAD_CMAC_KDF,
+				  nParamTypes, taParams, &origin);
+	if (res != TEE_SUCCESS) {
+		EMSG("TEE_InvokeTACommand returned 0x%x origin=0x%x\n", res, origin);
+	}
 
 	TEE_CloseTASession(sta_session);
 

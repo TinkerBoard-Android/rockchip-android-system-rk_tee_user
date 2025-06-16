@@ -135,6 +135,17 @@ typedef struct {
 	void		*reserved;
 } rk_aead_config;
 
+typedef struct {
+	uint32_t	otp_keyid;
+	uint32_t	key_len;
+	uint8_t		label[256];
+	uint32_t	label_len;
+	uint8_t		context[256];
+	uint32_t	context_len;
+	uint8_t		ikm[256];
+	uint32_t	ikm_len;
+} rk_cmac_kdf_config;
+
 enum RK_OEM_OTP_KEYID {
 	RK_OEM_OTP_KEY0 = 0,
 	RK_OEM_OTP_KEY1 = 1,
@@ -314,6 +325,12 @@ TEE_Result rk_keylad_aead(enum RK_OEM_OTP_KEYID otp_keyid, rk_aead_config *confi
 
 TEE_Result rk_keylad_hmac(uint32_t algo, enum RK_OEM_OTP_KEYID otp_keyid, uint32_t key_len,
 			  uint8_t *msg, uint32_t msg_len, uint8_t *mac, uint32_t *mac_len);
+
+TEE_Result rk_keylad_cmac_kdf(enum RK_OEM_OTP_KEYID key_id, uint32_t key_len,
+			      uint8_t *label, uint32_t label_len,
+			      uint8_t *context, uint32_t context_len,
+			      uint8_t *ikm, uint32_t ikm_len,
+			      uint8_t *okm, uint32_t okm_len);
 
 TEE_Result rk_keylad_flow_normal(enum RK_OEM_OTP_KEYID keyid, keylad_tsp_cfg *tsp_cfg,
 				 keylad_flow_data *flow_data, keylad_data_t *da);
