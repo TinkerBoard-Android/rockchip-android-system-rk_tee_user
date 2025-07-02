@@ -72,13 +72,31 @@ static enum_func config_main_cmd(const char *cp)
 int main(int argc, char *argv[])
 {
 	uint32_t invokeCommand = TEST_NULL;
+	int test_num = 1;
+	int res;
 
-	if (argc != 2) {
+	if (argc != 2 && argc != 3) {
 		printf_main_cmd();
 		return 0;
 	}
 
+	if (argc == 3) {
+		test_num = atoi(argv[2]);
+		if (test_num <= 0) {
+			printf("The test number must be greater than 0!\n");
+			return 0;
+		}
+	}
+
 	invokeCommand = config_main_cmd(argv[1]);
-	return rk_test(invokeCommand);
+
+	for (int i = 0; i < test_num; i++) {
+		res = rk_test(invokeCommand);
+		if (res != TEEC_SUCCESS) {
+			printf("rk_test %d failed! res= 0x%x\n", i, res);
+			return res;
+		}
+	}
+	return 0;
 }
 
