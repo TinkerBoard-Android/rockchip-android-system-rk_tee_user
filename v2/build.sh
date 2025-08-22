@@ -1,13 +1,15 @@
 #!/bin/bash -e
 WORK_DIR_TOP=$(cd `dirname $0` ; pwd)
 
+echo "WORK_DIR_TOP: $WORK_DIR_TOP"
+
 #./build.sh or ./build.sh 3232 to compile CA TA with 32 bits
 #./build.sh 3264 to compile CA with 32 bits and TA with 64 bits
 #./build.sh 6464 to compile CA TA with 64 bits
 #./build.sh 6432 to compile CA with 64 bits and TA with 32 bits
 #./build.sh ta to compile TA with 32 bits
 
-TOOLCHAIN_PREBUILTS=$WORK_DIR_TOP/../../../../tools/linux/toolchain
+TOOLCHAIN_PREBUILTS=$WORK_DIR_TOP/../../../../../../tools/linux/toolchain
 if [ -d "$TOOLCHAIN_PREBUILTS" ]; then
 	TOOLCHAIN_PATH_ARM32=$TOOLCHAIN_PREBUILTS/arm-rockchip830-linux-uclibcgnueabihf/bin/
 	TOOLCHAIN_PATH_AARCH64=$TOOLCHAIN_PREBUILTS/aarch64-rockchip830-linux-uclibcgnu/bin/
@@ -21,10 +23,22 @@ if [ -d "$TOOLCHAIN_PREBUILTS" ]; then
 		CROSS_COMPILE32=arm-rockchip831-linux-uclibcgnueabihf-
 		export ARM32_UCLIBC_PATH=arm-rockchip831-linux-uclibcgnueabihf
 	fi
+	if [ ! -d "$TOOLCHAIN_PATH_ARM32" ]; then
+		TOOLCHAIN_PATH_ARM32=$TOOLCHAIN_PREBUILTS/arm-rockchip1240-linux-gnueabihf/bin/
+		CROSS_COMPILE32=arm-rockchip1240-linux-gnueabihf-
+		export ARM32_UCLIBC_PATH=arm-rockchip1240-linux-gnueabihf
+		export TOOLCHAIN_UCLIBC=n
+	fi
 	if [ ! -d "$TOOLCHAIN_PATH_AARCH64" ]; then
 		TOOLCHAIN_PATH_AARCH64=$TOOLCHAIN_PREBUILTS/aarch64-rockchip831-linux-uclibcgnu/bin/
 		CROSS_COMPILE64=aarch64-rockchip831-linux-uclibcgnu-
 		export AARCH64_UCLIBC_PATH=aarch64-rockchip831-linux-uclibcgnueabihf
+	fi
+	if [ ! -d "$TOOLCHAIN_PATH_AARCH64" ]; then
+		TOOLCHAIN_PATH_AARCH64=$TOOLCHAIN_PREBUILTS/aarch64-rockchip1240-linux-gnu/bin/
+		CROSS_COMPILE64=aarch64-rockchip1240-linux-gnu-
+		export AARCH64_UCLIBC_PATH=aarch64-rockchip1240-linux-gnu
+		export TOOLCHAIN_UCLIBC=n
 	fi
 else
 	TOOLCHAIN_PREBUILTS=$WORK_DIR_TOP/../../../../prebuilts

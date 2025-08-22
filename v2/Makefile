@@ -27,7 +27,7 @@ CROSS_COMPILE_TA ?= $(CROSS_COMPILE)
 .PHONY: all
 ifneq ($(wildcard $(TA_DEV_KIT_DIR)/host_include/conf.mk),)
 ifeq "$(BUILD_CA)" "y"
-all: rk_test xtest ta extra_app rk_anti_copy_board test_plugin
+all: rk_test xtest ta extra_app rk_anti_copy_board test_plugin keybox_app
 else
 all: ta
 endif
@@ -74,6 +74,15 @@ rk_anti_copy_board:
 				O=$(out-dir)/rk_anti_copy_board  \
 				$@
 
+.PHONY: keybox_app
+keybox_app:
+	$(q)[ ! -d host/keybox_app ] || \
+	    $(MAKE) -C host/keybox_app CROSS_COMPILE="$(CROSS_COMPILE_HOST)" \
+				--no-builtin-variables \
+				q=$(q) \
+				O=$(out-dir)/keybox_app  \
+				$@
+
 .PHONY: ta
 ta:
 	$(q)$(MAKE) -C ta CROSS_COMPILE="$(CROSS_COMPILE_TA)" \
@@ -87,6 +96,7 @@ clean:
 	$(q)$(MAKE) -C host/xtest O=$(out-dir) $@
 	$(q)$(MAKE) -C ta O=$(out-dir) $@
 	$(q)[ ! -d host/extra_app ] || $(MAKE) -C host/extra_app O=$(out-dir) $@
+	$(q)[ ! -d host/keybox_app ] || $(MAKE) -C host/keybox_app O=$(out-dir) $@
 	$(q)find ta/ \( -name "*.ta" -o -name "*.dmp" -o -name "*.elf" -o -name "*.map" \) -exec rm -rf {} \;
 
 else

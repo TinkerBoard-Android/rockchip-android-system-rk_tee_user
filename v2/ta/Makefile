@@ -34,7 +34,8 @@ TA_DIRS := create_fail_test \
 	   supp_plugin \
 	   rk_test \
 	   extra_app \
-	   rk_anti_copy_board
+	   rk_anti_copy_board \
+	   keybox_app
 
 ifeq ($(CFG_SECURE_DATA_PATH),y)
 TA_DIRS += sdp_basic
